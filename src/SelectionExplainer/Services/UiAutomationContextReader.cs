@@ -24,8 +24,20 @@ public static class UiAutomationContextReader
             var endsAtParagraphEnd = after.CompareEndpoints(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End) == 0;
             after.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
             after.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
-            after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Paragraph, endsAtParagraphEnd ? 1 : 2);
-            return SurroundingContext.Limit(before.GetText(-1), after.GetText(-1));
+            after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, 1);
+            after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Paragraph, -1);
+            var endsAtParagraphStart = after.CompareEndpoints(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End) == 0;
+            after.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
+            after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Paragraph, endsAtParagraphEnd || endsAtParagraphStart ? 1 : 2);
+            var beforeText = before.GetText(SurroundingContext.MaxSideLength + 1);
+            if (beforeText.Length > SurroundingContext.MaxSideLength)
+            {
+                before.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start);
+                before.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, -(SurroundingContext.MaxSideLength + 1));
+                beforeText = before.GetText(SurroundingContext.MaxSideLength + 1);
+            }
+            var afterText = after.GetText(SurroundingContext.MaxSideLength + 1);
+            return SurroundingContext.Limit(beforeText, afterText);
         }
         finally
         {

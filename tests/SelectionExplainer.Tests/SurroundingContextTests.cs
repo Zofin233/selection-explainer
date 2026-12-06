@@ -34,6 +34,26 @@ public sealed class SurroundingContextTests
     }
 
     [Fact]
+    public void Limit_SurrogatePairCrossingBeforeBoundary_DoesNotSplitPair()
+    {
+        var result = SurroundingContext.Limit("😀" + new string('前', 999), "");
+
+        Assert.Equal(new string('前', 999), result.Before);
+        Assert.Equal(999, result.Before.Length);
+        Assert.True(result.Truncated);
+    }
+
+    [Fact]
+    public void Limit_SurrogatePairCrossingAfterBoundary_DoesNotSplitPair()
+    {
+        var result = SurroundingContext.Limit("", new string('后', 999) + "😀");
+
+        Assert.Equal(new string('后', 999), result.After);
+        Assert.Equal(999, result.After.Length);
+        Assert.True(result.Truncated);
+    }
+
+    [Fact]
     public void Capture_Disabled_DoesNotInvokeReader()
     {
         var called = false;

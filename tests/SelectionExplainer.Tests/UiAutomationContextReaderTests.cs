@@ -39,6 +39,26 @@ public sealed class UiAutomationContextReaderTests
     }
 
     [Fact]
+    public void Read_VeryLongAdjacentParagraphs_BoundsReadsAndPreservesNearestText()
+    {
+        var document = $"{new string('A', 20000)}\r\n中段开头TRUNCWORD中段结尾。\r\n{new string('B', 20000)}";
+        var selected = CreateSelection(document, "TRUNCWORD");
+        var proxy = (TextRangeProxy)(object)selected;
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.NotEmpty(proxy.GetTextLengths);
+        Assert.All(proxy.GetTextLengths, length => Assert.InRange(length, 0, 1001));
+        Assert.Equal(1000, result.Before.Length);
+        Assert.Equal(1000, result.After.Length);
+        Assert.EndsWith("中段开头", result.Before);
+        Assert.StartsWith("中段结尾。", result.After);
+        Assert.Contains('A', result.Before);
+        Assert.Contains('B', result.After);
+        Assert.True(result.Truncated);
+    }
+
+    [Fact]
     public void Read_SelectionStartingAtParagraphStart_DoesNotIncludeEarlierParagraph()
     {
         var selected = CreateSelection(BoundaryDocument, "中段开头TARGETWORD");
@@ -71,6 +91,17 @@ public sealed class UiAutomationContextReaderTests
         Assert.Equal("OMEGA 后段", result.After);
     }
 
+    [Fact]
+    public void Read_SelectionEndingAtNextParagraphStart_DoesNotIncludeFollowingParagraph()
+    {
+        var selected = CreateSelection(BoundaryDocument, "中段开头TARGETWORD中段结尾。\r\n");
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.Equal("ALPHA 前段", result.Before);
+        Assert.Equal("OMEGA 后段", result.After);
+    }
+
     private static IUIAutomationTextRange CreateSelection(string document, string selectedText)
     {
         var start = document.IndexOf(selectedText, StringComparison.Ordinal);
@@ -84,13 +115,16 @@ public sealed class UiAutomationContextReaderTests
         private int _start;
         private int _end;
 
-        public static IUIAutomationTextRange Create(string document, int start, int end)
+        public List<int> GetTextLengths { get; private set; } = new();
+
+        public static IUIAutomationTextRange Create(string document, int start, int end, List<int>? getTextLengths = null)
         {
             var range = Create<IUIAutomationTextRange, TextRangeProxy>();
             var proxy = (TextRangeProxy)(object)range;
             proxy._document = document;
             proxy._start = start;
             proxy._end = end;
+            if (getTextLengths is not null) proxy.GetTextLengths = getTextLengths;
             return range;
         }
 
@@ -100,9 +134,14 @@ public sealed class UiAutomationContextReaderTests
             switch (targetMethod!.Name)
             {
                 case nameof(IUIAutomationTextRange.Clone):
-                    return Create(_document, _start, _end);
+                    return Create(_document, _start, _end, GetTextLengths);
                 case nameof(IUIAutomationTextRange.GetText):
-                    return _document[_start.._end];
+                {
+                    var maxLength = (int)args[0]!;
+                    GetTextLengths.Add(maxLength);
+                    var text = _document[_start.._end];
+                    return maxLength < 0 ? text : text[..Math.Min(maxLength, text.Length)];
+                }
                 case nameof(IUIAutomationTextRange.CompareEndpoints):
                 {
                     var endpoint = (TextPatternRangeEndpoint)args[0]!;

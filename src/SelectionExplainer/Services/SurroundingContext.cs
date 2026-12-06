@@ -15,9 +15,25 @@ public static class SurroundingContext
         var cleanAfter = (after ?? "").Trim();
         var truncated = cleanBefore.Length > MaxSideLength || cleanAfter.Length > MaxSideLength;
         return new ContextWindow(
-            cleanBefore.Length > MaxSideLength ? cleanBefore[^MaxSideLength..] : cleanBefore,
-            cleanAfter.Length > MaxSideLength ? cleanAfter[..MaxSideLength] : cleanAfter,
+            KeepBefore(cleanBefore),
+            KeepAfter(cleanAfter),
             truncated);
+    }
+
+    private static string KeepBefore(string text)
+    {
+        if (text.Length <= MaxSideLength) return text;
+        var start = text.Length - MaxSideLength;
+        if (char.IsLowSurrogate(text[start]) && char.IsHighSurrogate(text[start - 1])) start++;
+        return text[start..];
+    }
+
+    private static string KeepAfter(string text)
+    {
+        if (text.Length <= MaxSideLength) return text;
+        var length = MaxSideLength;
+        if (char.IsHighSurrogate(text[length - 1]) && char.IsLowSurrogate(text[length])) length--;
+        return text[..length];
     }
 
     public static ContextWindow Capture(bool include, int selectionRangeCount, Func<ContextWindow> reader)
