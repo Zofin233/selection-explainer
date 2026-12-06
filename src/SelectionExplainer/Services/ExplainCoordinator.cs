@@ -14,7 +14,8 @@ public sealed class ExplainCoordinator(ISelectionReader selectionReader, Setting
         if (Interlocked.Exchange(ref _reading, 1) == 1) return;
         try
         {
-            var selection = await selectionReader.ReadAsync(cancellationToken);
+            var settings = await settingsStore.LoadAsync(cancellationToken);
+            var selection = await selectionReader.ReadAsync(settings.IncludeSurroundingContext, cancellationToken);
             if (selection.Status != SelectionStatus.Success)
             {
                 var message = selection.Status switch
@@ -27,13 +28,12 @@ public sealed class ExplainCoordinator(ISelectionReader selectionReader, Setting
                 return;
             }
 
-            var settings = await settingsStore.LoadAsync(cancellationToken);
             var profile = settings.Profiles.Single(p => p.Id == settings.ActiveProfileId);
             var apiKey = await settingsStore.GetApiKeyAsync(profile.Id, cancellationToken);
             var window = new ExplainWindow(new ExplainViewModel(client));
             window.SourceInitialized += (_, _) => PlaceNearCursor(window);
             window.Show();
-            await window.RunAsync(new ExplanationRequest(profile, apiKey, selection.Text));
+            await window.RunAsync(ExplanationRequest.FromSelection(profile, apiKey, selection));
         }
         finally
         {

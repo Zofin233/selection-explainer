@@ -21,7 +21,7 @@ public sealed record SelectionResult(SelectionStatus Status, string Text)
 
 public interface ISelectionReader
 {
-    Task<SelectionResult> ReadAsync(CancellationToken cancellationToken);
+    Task<SelectionResult> ReadAsync(bool includeSurroundingContext, CancellationToken cancellationToken);
 }
 
 public interface IClipboardAdapter
@@ -67,9 +67,9 @@ public sealed class ClipboardSelectionReader(IClipboardAdapter clipboard, Func<T
 
 public sealed class WindowsSelectionReader : ISelectionReader
 {
-    public async Task<SelectionResult> ReadAsync(CancellationToken cancellationToken)
+    public async Task<SelectionResult> ReadAsync(bool includeSurroundingContext, CancellationToken cancellationToken)
     {
-        var uiResult = ReadWithUiAutomation();
+        var uiResult = ReadWithUiAutomation(includeSurroundingContext);
         if (uiResult is not null) return uiResult;
 
         var clipboardReader = new ClipboardSelectionReader(new WpfClipboardAdapter(), async () =>
@@ -80,33 +80,56 @@ public sealed class WindowsSelectionReader : ISelectionReader
         return await clipboardReader.ReadAsync(cancellationToken);
     }
 
-    private static SelectionResult? ReadWithUiAutomation()
+    private static SelectionResult? ReadWithUiAutomation(bool includeSurroundingContext)
     {
+        IUIAutomation? automation = null;
         IUIAutomationElement? focused = null;
+        IUIAutomationTextPattern? textPattern = null;
+        IUIAutomationTextRangeArray? ranges = null;
+        var selectedRanges = new List<IUIAutomationTextRange>();
         try
         {
-            IUIAutomation automation = new CUIAutomation();
+            automation = new CUIAutomation();
             focused = automation.GetFocusedElement();
             if (focused.CurrentIsPassword != 0) return SelectionResult.Password();
-            if (focused.GetCurrentPattern(UIA_PatternIds.UIA_TextPatternId) is not IUIAutomationTextPattern textPattern) return null;
-            var ranges = textPattern.GetSelection();
+            textPattern = focused.GetCurrentPattern(UIA_PatternIds.UIA_TextPatternId) as IUIAutomationTextPattern;
+            if (textPattern is null) return null;
+            ranges = textPattern.GetSelection();
             if (ranges.Length == 0) return SelectionResult.Empty();
             var parts = new List<string>();
-            for (var i = 0; i < ranges.Length; i++) parts.Add(ranges.GetElement(i).GetText(-1));
+            for (var i = 0; i < ranges.Length; i++)
+            {
+                var range = ranges.GetElement(i);
+                selectedRanges.Add(range);
+                parts.Add(range.GetText(-1));
+            }
             var text = string.Join(Environment.NewLine, parts).Trim();
-            return text.Length == 0 ? SelectionResult.Empty() : SelectionResult.Success(text);
+            if (text.Length == 0) return SelectionResult.Empty();
+            var context = SurroundingContext.Capture(
+                includeSurroundingContext,
+                selectedRanges.Count,
+                () => UiAutomationContextReader.Read(selectedRanges[0]));
+            return SelectionResult.Success(text) with
+            {
+                BeforeContext = context.Before,
+                AfterContext = context.After,
+                ContextTruncated = context.Truncated
+            };
         }
-        catch (COMException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
+        catch (COMException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
         finally
         {
-            if (focused is not null && Marshal.IsComObject(focused)) Marshal.ReleaseComObject(focused);
+            foreach (var range in selectedRanges) Release(range);
+            Release(ranges);
+            Release(textPattern);
+            Release(focused);
+            Release(automation);
         }
+    }
+
+    private static void Release(object? value)
+    {
+        if (value is not null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
     }
 }
