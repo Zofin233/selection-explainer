@@ -13,10 +13,10 @@ public static class UiAutomationContextReader
         {
             before = selectedRange.Clone();
             after = selectedRange.Clone();
-            before.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Paragraph, -1);
+            before.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Paragraph, -2);
             before.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start);
             after.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
-            after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Paragraph, 1);
+            after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Paragraph, 2);
             return SurroundingContext.Limit(before.GetText(-1), after.GetText(-1));
         }
         finally
