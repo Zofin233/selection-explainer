@@ -102,6 +102,32 @@ public sealed class UiAutomationContextReaderTests
         Assert.Equal("OMEGA 后段", result.After);
     }
 
+    [Fact]
+    public void Read_WhitespaceAtBeforeProbeBoundary_PreservesReadTruncation()
+    {
+        var before = new string('A', 1000);
+        var selected = CreateSelection($"{before} TARGETWORD", "TARGETWORD");
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.Equal(before, result.Before);
+        Assert.Equal("", result.After);
+        Assert.True(result.Truncated);
+    }
+
+    [Fact]
+    public void Read_WhitespaceAtAfterProbeBoundary_PreservesReadTruncation()
+    {
+        var after = new string('B', 1000);
+        var selected = CreateSelection($"TARGETWORD{after} ", "TARGETWORD");
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.Equal("", result.Before);
+        Assert.Equal(after, result.After);
+        Assert.True(result.Truncated);
+    }
+
     private static IUIAutomationTextRange CreateSelection(string document, string selectedText)
     {
         var start = document.IndexOf(selectedText, StringComparison.Ordinal);

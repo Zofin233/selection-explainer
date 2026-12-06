@@ -30,14 +30,17 @@ public static class UiAutomationContextReader
             after.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
             after.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Paragraph, endsAtParagraphEnd || endsAtParagraphStart ? 1 : 2);
             var beforeText = before.GetText(SurroundingContext.MaxSideLength + 1);
-            if (beforeText.Length > SurroundingContext.MaxSideLength)
+            var beforeReadTruncated = beforeText.Length > SurroundingContext.MaxSideLength;
+            if (beforeReadTruncated)
             {
                 before.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, selectedRange, TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start);
                 before.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, -(SurroundingContext.MaxSideLength + 1));
                 beforeText = before.GetText(SurroundingContext.MaxSideLength + 1);
             }
             var afterText = after.GetText(SurroundingContext.MaxSideLength + 1);
-            return SurroundingContext.Limit(beforeText, afterText);
+            var afterReadTruncated = afterText.Length > SurroundingContext.MaxSideLength;
+            var limited = SurroundingContext.Limit(beforeText, afterText);
+            return limited with { Truncated = limited.Truncated || beforeReadTruncated || afterReadTruncated };
         }
         finally
         {
