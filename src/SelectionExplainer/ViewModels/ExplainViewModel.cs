@@ -19,7 +19,9 @@ public partial class ExplainViewModel(IExplanationClient client) : ObservableObj
         try
         {
             await foreach (var delta in client.StreamExplanationAsync(request, cancellationToken)) AnswerMarkdown += delta;
-            Status = "解释完成";
+            Status = request.HasContext
+                ? request.ContextTruncated ? "解释完成 · 上下文已截取" : "解释完成 · 已附加上下文"
+                : "解释完成";
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

@@ -43,6 +43,28 @@ public sealed class ExplanationClientTests
         });
     }
 
+    [Fact]
+    public void Prompt_SeparatesSelectionFromBackground()
+    {
+        var profile = new ProviderProfile { Id = "kimi", DisplayName = "Kimi", BaseUrl = "https://api.moonshot.cn/v1", Model = "kimi-k3.1-pro" };
+        var request = new ExplanationRequest(profile, "key", "它") { BeforeContext = "前文", AfterContext = "后文" };
+
+        var message = ExplainPrompt.BuildUserMessage(request);
+
+        Assert.Contains("【待解释选文】", message);
+        Assert.Contains("【选文前文】", message);
+        Assert.Contains("【选文后文】", message);
+        Assert.True(message.IndexOf("前文", StringComparison.Ordinal) < message.IndexOf("待解释选文", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Prompt_WithoutContext_KeepsLegacyFormat()
+    {
+        var profile = new ProviderProfile { Id = "kimi", DisplayName = "Kimi", BaseUrl = "https://api.moonshot.cn/v1", Model = "kimi-k3.1-pro" };
+        var request = new ExplanationRequest(profile, "key", " 原文 ");
+        Assert.Equal("请解释以下原文：\n\n原文", ExplainPrompt.BuildUserMessage(request));
+    }
+
     private sealed class IncompleteStreamHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
