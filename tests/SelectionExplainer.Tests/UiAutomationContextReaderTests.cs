@@ -6,6 +6,8 @@ namespace SelectionExplainer.Tests;
 
 public sealed class UiAutomationContextReaderTests
 {
+    private const string BoundaryDocument = "OUTER_BEFORE\r\nALPHA 前段\r\n中段开头TARGETWORD中段结尾。\r\nOMEGA 后段\r\nOUTER_AFTER";
+
     [Fact]
     public void Read_SelectionInsideMiddleParagraph_IncludesAdjacentParagraphs()
     {
@@ -34,6 +36,39 @@ public sealed class UiAutomationContextReaderTests
         Assert.Contains('A', result.Before);
         Assert.Contains('B', result.After);
         Assert.True(result.Truncated);
+    }
+
+    [Fact]
+    public void Read_SelectionStartingAtParagraphStart_DoesNotIncludeEarlierParagraph()
+    {
+        var selected = CreateSelection(BoundaryDocument, "中段开头TARGETWORD");
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.Equal("ALPHA 前段", result.Before);
+        Assert.Equal("中段结尾。\r\nOMEGA 后段", result.After);
+    }
+
+    [Fact]
+    public void Read_SelectionEndingAtParagraphEnd_DoesNotIncludeLaterParagraph()
+    {
+        var selected = CreateSelection(BoundaryDocument, "TARGETWORD中段结尾。");
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.Equal("ALPHA 前段\r\n中段开头", result.Before);
+        Assert.Equal("OMEGA 后段", result.After);
+    }
+
+    [Fact]
+    public void Read_WholeParagraphSelection_DoesNotIncludeOuterParagraphs()
+    {
+        var selected = CreateSelection(BoundaryDocument, "中段开头TARGETWORD中段结尾。");
+
+        var result = UiAutomationContextReader.Read(selected);
+
+        Assert.Equal("ALPHA 前段", result.Before);
+        Assert.Equal("OMEGA 后段", result.After);
     }
 
     private static IUIAutomationTextRange CreateSelection(string document, string selectedText)
@@ -68,30 +103,52 @@ public sealed class UiAutomationContextReaderTests
                     return Create(_document, _start, _end);
                 case nameof(IUIAutomationTextRange.GetText):
                     return _document[_start.._end];
+                case nameof(IUIAutomationTextRange.CompareEndpoints):
+                {
+                    var endpoint = (TextPatternRangeEndpoint)args[0]!;
+                    var other = (TextRangeProxy)(object)args[1]!;
+                    var otherEndpoint = (TextPatternRangeEndpoint)args[2]!;
+                    return Position(endpoint).CompareTo(other.Position(otherEndpoint));
+                }
                 case nameof(IUIAutomationTextRange.MoveEndpointByRange):
                 {
                     var endpoint = (TextPatternRangeEndpoint)args[0]!;
                     var other = (TextRangeProxy)(object)args[1]!;
                     var otherEndpoint = (TextPatternRangeEndpoint)args[2]!;
-                    var position = otherEndpoint == TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start
-                        ? other._start
-                        : other._end;
-                    if (endpoint == TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start) _start = position;
-                    else _end = position;
+                    var position = other.Position(otherEndpoint);
+                    SetPosition(endpoint, position);
                     return null;
                 }
                 case nameof(IUIAutomationTextRange.MoveEndpointByUnit):
                 {
                     var endpoint = (TextPatternRangeEndpoint)args[0]!;
-                    Assert.Equal(TextUnit.TextUnit_Paragraph, (TextUnit)args[1]!);
+                    var unit = (TextUnit)args[1]!;
                     var count = (int)args[2]!;
-                    if (endpoint == TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start) MoveStart(count);
-                    else MoveEnd(count);
-                    return count;
+                    if (unit == TextUnit.TextUnit_Paragraph)
+                    {
+                        if (endpoint == TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start) MoveStart(count);
+                        else MoveEnd(count);
+                        return count;
+                    }
+
+                    Assert.Equal(TextUnit.TextUnit_Character, unit);
+                    var oldPosition = Position(endpoint);
+                    var newPosition = Math.Clamp(oldPosition + count, 0, _document.Length);
+                    SetPosition(endpoint, newPosition);
+                    return newPosition - oldPosition;
                 }
                 default:
                     throw new NotSupportedException(targetMethod.Name);
             }
+        }
+
+        private int Position(TextPatternRangeEndpoint endpoint) =>
+            endpoint == TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start ? _start : _end;
+
+        private void SetPosition(TextPatternRangeEndpoint endpoint, int position)
+        {
+            if (endpoint == TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start) _start = position;
+            else _end = position;
         }
 
         private void MoveStart(int count)
