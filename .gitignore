@@ -1,0 +1,11 @@
+.dotnet/
+.nuget/
+.dotnet-install.ps1
+nuget-restore.log
+bin/
+obj/
+.vs/
+artifacts/
+TestResults/
+*.user
+*.suo
