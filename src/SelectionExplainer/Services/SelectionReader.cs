@@ -60,7 +60,14 @@ public sealed class ClipboardSelectionReader(IClipboardAdapter clipboard, Func<T
         }
         finally
         {
-            clipboard.Restore(snapshot);
+            try
+            {
+                clipboard.Restore(snapshot);
+            }
+            catch (Exception error) when (error is InvalidOperationException or ExternalException)
+            {
+                // 剪贴板可能被其他应用占用，恢复失败不能覆盖已读取结果或取消。
+            }
         }
     }
 }
