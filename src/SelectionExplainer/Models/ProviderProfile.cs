@@ -14,6 +14,7 @@ public sealed record AppSettings
     public required IReadOnlyList<ProviderProfile> Profiles { get; init; }
     public required string Hotkey { get; init; }
     public required bool StartWithWindows { get; init; }
+    public bool IncludeSurroundingContext { get; init; } = true;
 
     public static AppSettings CreateDefault() => new()
     {

@@ -28,6 +28,7 @@ public partial class SettingsWindow : Window
         ProviderCombo.ItemsSource = _settings.Profiles;
         ProviderCombo.SelectedItem = _settings.Profiles.Single(p => p.Id == _settings.ActiveProfileId);
         HotkeyText.Text = _settings.Hotkey;
+        IncludeContextCheck.IsChecked = _settings.IncludeSurroundingContext;
         StartupCheck.IsChecked = _settings.StartWithWindows;
         await LoadSelectedKeyAsync();
     }
@@ -78,6 +79,7 @@ public partial class SettingsWindow : Window
                 ActiveProfileId = edited.Id,
                 Profiles = profiles,
                 Hotkey = hotkey.Text,
+                IncludeSurroundingContext = IncludeContextCheck.IsChecked == true,
                 StartWithWindows = StartupCheck.IsChecked == true
             };
             await _store.SaveAsync(_settings);
