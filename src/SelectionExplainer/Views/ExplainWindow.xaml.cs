@@ -29,7 +29,12 @@ public partial class ExplainWindow : Window
         await viewModel.ExplainAsync(request, _cancellation.Token);
     }
 
-    private void Copy_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(((ExplainViewModel)DataContext).AnswerMarkdown);
+    private async void Copy_Click(object sender, RoutedEventArgs e)
+    {
+        var viewModel = (ExplainViewModel)DataContext;
+        var copied = await ClipboardRetry.ExecuteAsync(() => Clipboard.SetText(viewModel.AnswerMarkdown));
+        if (!copied) viewModel.Status = "复制失败，剪贴板正被其他程序占用，请稍后重试。";
+    }
     private async void Regenerate_Click(object sender, RoutedEventArgs e)
     {
         if (_request is not null) await RunAsync(_request);
