@@ -40,7 +40,7 @@ dotnet publish src/SelectionExplainer/SelectionExplainer.csproj -c Release -r wi
 本轮使用本地 OpenAI 兼容 mock（`127.0.0.1:18765`）和任意非空测试 Key，未索取或使用真实 API Key。
 
 - 环境：Windows `10.0.26300.9974`；`win-x64` 自包含单文件发布成功，EXE 实际存在。
-- 自动化测试：45 项通过，0 项失败，0 项跳过。
+- 自动化测试：47 项通过，0 项失败，0 项跳过。
 - 下述“通过”仅指实际执行的记事本与 mock 场景；自动化测试不替代真实窗口结论。
 
 ### 已观察成功
