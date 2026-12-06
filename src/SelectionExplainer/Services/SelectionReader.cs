@@ -9,6 +9,10 @@ namespace SelectionExplainer.Services;
 public enum SelectionStatus { Success, Empty, Password, Unsupported, ClipboardFailure }
 public sealed record SelectionResult(SelectionStatus Status, string Text)
 {
+    public string BeforeContext { get; init; } = "";
+    public string AfterContext { get; init; } = "";
+    public bool ContextTruncated { get; init; }
+
     public static SelectionResult Success(string text) => new(SelectionStatus.Success, text);
     public static SelectionResult Empty() => new(SelectionStatus.Empty, "");
     public static SelectionResult Password() => new(SelectionStatus.Password, "");

@@ -8,7 +8,21 @@ using SelectionExplainer.Models;
 
 namespace SelectionExplainer.Services;
 
-public sealed record ExplanationRequest(ProviderProfile Profile, string ApiKey, string SelectedText);
+public sealed record ExplanationRequest(ProviderProfile Profile, string ApiKey, string SelectedText)
+{
+    public string BeforeContext { get; init; } = "";
+    public string AfterContext { get; init; } = "";
+    public bool ContextTruncated { get; init; }
+    public bool HasContext => BeforeContext.Length > 0 || AfterContext.Length > 0;
+
+    public static ExplanationRequest FromSelection(ProviderProfile profile, string apiKey, SelectionResult selection) =>
+        new(profile, apiKey, selection.Text)
+        {
+            BeforeContext = selection.BeforeContext,
+            AfterContext = selection.AfterContext,
+            ContextTruncated = selection.ContextTruncated
+        };
+}
 
 public interface IExplanationClient
 {
